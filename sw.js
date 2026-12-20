@@ -1,5 +1,5 @@
 /* Cache offline: l'app funziona senza rete dopo la prima apertura. */
-const CACHE = 'preventivi-v1.2.0';
+const CACHE = 'preventivi-v1.2.1';
 const FILES = ['./', 'index.html', 'styles.css', 'calc.js', 'defaults.js', 'pdf.js', 'app.js', 'vendor/jspdf.umd.min.js',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())); });

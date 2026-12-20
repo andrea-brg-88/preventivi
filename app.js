@@ -3,7 +3,7 @@
   'use strict';
   const C = window.Calc, D = window.Defaults, P = window.PDF;
   const KEY = 'preventivi-pwa-v1';
-  const VERSION = '1.2.0';
+  const VERSION = '1.2.1';
   const TIPI = ['Servizi', 'Shooting', 'Post', 'Extra'];
   const UNITA = { h: 'ore', gg: 'giorni', img: 'immagini', forfait: 'forfait' };
   const $app = document.getElementById('app');
@@ -601,7 +601,11 @@
     const primaVolta = !navigator.serviceWorker.controller;
     let ricaricata = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (!primaVolta && !ricaricata) { ricaricata = true; location.reload(); } });
-    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+    navigator.serviceWorker.register('sw.js').then(r => {
+      r.update();
+      // Su iPhone l'app installata spesso riprende da dove era invece di ripartire: controllo gli aggiornamenti ogni volta che torna in primo piano.
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); });
+    }).catch(() => {});
   }
   window.__app = { get S() { return S; }, C, P };
 })();
