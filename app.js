@@ -594,6 +594,12 @@
 
   load(); applicaAccento(); render();
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // Quando arriva una nuova versione dell'app, la pagina si ricarica una volta da sola.
+    const primaVolta = !navigator.serviceWorker.controller;
+    let ricaricata = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!primaVolta && !ricaricata) { ricaricata = true; location.reload(); } });
+    navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  }
   window.__app = { get S() { return S; }, C, P };
 })();
