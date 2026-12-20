@@ -3,7 +3,7 @@
   'use strict';
   const C = window.Calc, D = window.Defaults, P = window.PDF;
   const KEY = 'preventivi-pwa-v1';
-  const VERSION = '1.0.1';
+  const VERSION = '1.1.0';
   const TIPI = ['Servizi', 'Shooting', 'Post', 'Extra'];
   const UNITA = { h: 'ore', gg: 'giorni', img: 'immagini', forfait: 'forfait' };
   const $app = document.getElementById('app');
@@ -104,6 +104,7 @@
       <main class="wrap">
         <div class="large-title">Preventivi</div>
         <input class="search" type="search" placeholder="Cerca cliente o lavoro" value="${esc(filtro)}" data-act="search" autocomplete="off">
+        ${(() => { const g = S.ultimoBackup ? Math.floor((Date.now() - S.ultimoBackup) / 864e5) : null; return (g === null || g >= 14) && S.quotes.length ? `<button class="link small" style="padding:4px 0 10px" data-act="backup">${g === null ? 'Nessun backup salvato' : 'Ultimo backup ' + g + ' giorni fa'} · Salva ora</button>` : ''; })()}
         <div id="list"></div>
         <div style="height:40px"></div>
       </main>`;
@@ -280,6 +281,36 @@
     }
     return false;
   }
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  function backupFile() {
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    const name = `Preventivi_backup_${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.json`;
+    return { blob: new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), name };
+  }
+  function segnaBackup() { S.ultimoBackup = Date.now(); save(); if (route()[0] === 'impostazioni') renderSettings(); }
+  // Mac: finestra "Salva con nome" dove il browser la offre, altrimenti cartella Download. iPhone: foglio Condividi → Salva in File.
+  async function salvaBackup() {
+    const { blob, name } = backupFile();
+    if (isIOS) {
+      for (const type of ['application/json', 'text/plain']) {
+        const file = new File([blob], name, { type });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try { await navigator.share({ files: [file] }); segnaBackup(); toast('Backup salvato'); }
+          catch (e) { if (e.name !== 'AbortError') toast('Salvataggio non riuscito'); }
+          return;
+        }
+      }
+      scarica(blob, name); segnaBackup(); return;
+    }
+    if (window.showSaveFilePicker) {
+      try {
+        const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Backup Preventivi', accept: { 'application/json': ['.json'] } }] });
+        const w = await h.createWritable(); await w.write(blob); await w.close();
+        segnaBackup(); toast('Backup salvato'); return;
+      } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    scarica(blob, name); segnaBackup(); toast('Backup salvato in Download');
+  }
   function scarica(blob, name) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -364,10 +395,13 @@
         </div><p class="small muted">Listino, licenze e fisco valgono per i nuovi preventivi. Per aggiornare un preventivo esistente: menu ⋯ → Aggiorna al listino attuale.</p></div>
 
         <div class="section"><h2>Dati</h2><div class="stack">
-          <button class="btn sec" data-act="backup">Esporta backup</button>
-          <label class="btn sec" style="display:block;text-align:center">Importa backup<input type="file" accept="application/json,.json" hidden data-act="restore"></label>
+          <button class="btn" data-act="backup">Salva backup</button>
+          <p class="small muted" style="margin:6px 2px">${isIOS ? 'Si apre il foglio Condividi: scegli “Salva in File” e la cartella (iPhone o iCloud Drive).' : 'Scegli dove salvare il file. Se il browser non lo chiede, lo trovi nella cartella Download.'}
+            ${S.ultimoBackup ? '<br>Ultimo backup: ' + P.dfmt(new Date(S.ultimoBackup).toISOString().slice(0, 10)) + '.' : '<br>Nessun backup ancora salvato.'}</p>
+          <label class="btn sec" style="display:block;text-align:center">Ripristina da backup<input type="file" accept=".json,application/json,text/plain" hidden data-act="restore"></label>
+          <p class="small muted" style="margin:6px 2px">Il ripristino sostituisce preventivi e impostazioni di questo dispositivo. Puoi annullarlo subito dopo.</p>
           <button class="btn sec" data-act="esempio">Aggiungi preventivo di esempio</button>
-          <p class="small muted">I dati restano solo su questo dispositivo. iPhone e Mac hanno archivi separati: usa il backup per spostarli.</p>
+          <p class="small muted">I dati restano solo su questo dispositivo. iPhone e Mac hanno archivi separati: usa il backup per spostarli. Se salvi su iCloud Drive, ritrovi il file anche sull'altro dispositivo.</p>
         </div></div>
         <p class="small muted" style="text-align:center;margin:30px 0 60px">Preventivi · v${VERSION}</p>
       </main>`;
@@ -541,12 +575,7 @@
         break;
       }
       case 'logo-del': S.settings.studio.logo = null; save(); renderSettings(); break;
-      case 'backup': {
-        const blob = new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' });
-        const name = 'Preventivi_backup_' + new Date().toISOString().slice(0, 10) + '.json';
-        if (!(await condividi(blob, name, 'application/json'))) scarica(blob, name);
-        break;
-      }
+      case 'backup': await salvaBackup(); break;
       case 'esempio': { const q = D.preventivoEsempio(S.settings); S.quotes.push(q); save(); toast('Preventivo di esempio aggiunto'); break; }
     }
   }
