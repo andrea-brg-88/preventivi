@@ -154,3 +154,19 @@ details.day > summary .meta { color: var(--fg2); font-size: 13px; }
 .lrow .f label { display: flex; align-items: center; gap: 6px; }
 .logo-prev { max-height: 48px; max-width: 160px; display: block; }
 .toast { position: fixed; left: 50%; bottom: calc(120px + var(--safe-b)); transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 20px; font-size: 14px; z-index: 60; animation: fade .2s; }
+
+/* Sezioni comprimibili delle Impostazioni */
+details.sset { margin-top: 12px; }
+details.sset:first-of-type { margin-top: 20px; }
+details.sset > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; cursor: pointer;
+  background: var(--bg2); border-radius: var(--r); padding: 16px 14px; }
+details.sset > summary::-webkit-details-marker { display: none; }
+details.sset > summary h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--fg); }
+details.sset > summary .chev { width: 9px; color: var(--fg3); transition: transform .2s; }
+details.sset[open] > summary { border-radius: var(--r) var(--r) 0 0; }
+details.sset[open] > summary .chev { transform: rotate(90deg); }
+details.sset > .sbody { padding-top: 2px; }
+details.sset > .sbody > .group { border-radius: 0 0 var(--r) var(--r); }
+details.sset > .sbody > .stack, details.sset > .sbody > p { padding: 0 2px; }
+details.sset > .sbody > .stack { margin-top: 10px; }
+details.sset[open]:not(:has(> .sbody > .group:first-child)) > summary { border-radius: var(--r); }

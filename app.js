@@ -3,7 +3,7 @@
   'use strict';
   const C = window.Calc, D = window.Defaults, P = window.PDF;
   const KEY = 'preventivi-pwa-v1';
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const TIPI = ['Servizi', 'Shooting', 'Post', 'Extra'];
   const UNITA = { h: 'ore', gg: 'giorni', img: 'immagini', forfait: 'forfait' };
   const $app = document.getElementById('app');
@@ -87,7 +87,7 @@
     closeSheet();
     const [r, id] = route();
     if (r === 'q' && quote(id)) renderEditor(quote(id));
-    else if (r === 'impostazioni') renderSettings();
+    else if (r === 'impostazioni') { sezAperte.clear(); window.scrollTo(0, 0); renderSettings(); }
     else renderList();
   }
 
@@ -127,6 +127,7 @@
 
   /* ---------- Editor ---------- */
   let cur = null;
+  const sezAperte = new Set(); // sezioni aperte delle Impostazioni: tutte chiuse a ogni apertura
   function segBtns(list, sel, act) {
     return `<div class="seg">${list.map(x => `<button aria-pressed="${x.id === sel}" data-act="${act}" data-id="${x.id}">${esc(x.nome)}</button>`).join('')}</div>`;
   }
@@ -352,7 +353,7 @@
     $app.innerHTML = `
       <header class="top"><div class="wrap"><div class="side"><button class="btn-t" data-act="go" data-h="#/">‹ Preventivi</button></div><h1>Impostazioni</h1><div class="side r"></div></div></header>
       <main class="wrap">
-        <div class="section"><h2>Studio</h2><div class="group">
+        <details class="section sset" data-sec="Studio" ${sezAperte.has("Studio") ? "open" : ""}><summary data-act="sez" data-sec="Studio"><h2>Studio</h2>${icon.chev}</summary><div class="sbody"><div class="group">
           <div class="field"><label>Nome</label>${sIn('studio.nome', s.nome, { cls: 'grow', ph: 'Nome e cognome / studio' })}</div>
           <div class="field"><label>P.IVA</label>${sIn('studio.piva', s.piva, { cls: 'grow' })}</div>
           <div class="field"><label>Cod. fiscale</label>${sIn('studio.cf', s.cf, { cls: 'grow' })}</div>
@@ -363,28 +364,28 @@
           <div class="field"><label>Logo</label><div class="grow">${s.logo ? `<img class="logo-prev" src="${s.logo}" alt="Logo">` : '<span class="muted small">Nessun logo</span>'}</div>
             <label class="link" style="cursor:pointer">Scegli<input type="file" accept="image/*" hidden data-act="logo"></label>
             ${s.logo ? '<button class="link" style="color:var(--danger)" data-act="logo-del">Rimuovi</button>' : ''}</div>
-        </div></div>
+        </div></div></details>
 
-        <div class="section"><h2>Preventivo</h2><div class="group">
+        <details class="section sset" data-sec="Preventivo" ${sezAperte.has("Preventivo") ? "open" : ""}><summary data-act="sez" data-sec="Preventivo"><h2>Preventivo</h2>${icon.chev}</summary><div class="sbody"><div class="group">
           <div class="field col"><label>Note e condizioni standard</label><textarea class="in" data-s="note">${esc(st.note)}</textarea></div>
           <div class="field"><label class="grow">Validità predefinita</label>${sIn('validita', st.validita, { num: true, cls: 'xs' })}<span class="muted">giorni</span></div>
           <div class="field"><label class="grow">Ultimo numero ${y}</label>${sIn('contatori.' + y, st.contatori[y] || 0, { num: true, cls: 'xs' })}</div>
           <div class="field"><label class="grow">Colore d'accento</label><input type="color" value="${esc(st.accento)}" data-s="accento" style="width:44px;height:32px;border:0;background:none"></div>
-        </div></div>
+        </div></div></details>
 
-        <div class="section"><h2>Listino</h2><div class="group" id="listino">${listinoHTML()}</div>
+        <details class="section sset" data-sec="Listino" ${sezAperte.has("Listino") ? "open" : ""}><summary data-act="sez" data-sec="Listino"><h2>Listino</h2>${icon.chev}</summary><div class="sbody"><div class="group" id="listino">${listinoHTML()}</div>
           <button class="btn sec" style="margin-top:10px" data-act="voce-add">+ Aggiungi voce</button>
-          <p class="small muted">Le tipologie di shooting partono sempre da “Ore di shooting”. I preventivi già salvati mantengono le tariffe del giorno in cui sono stati creati.</p></div>
+          <p class="small muted">Le tipologie di shooting partono sempre da “Ore di shooting”. I preventivi già salvati mantengono le tariffe del giorno in cui sono stati creati.</p></div></details>
 
-        <div class="section"><h2>Diritti d'uso</h2><div class="group">
+        <details class="section sset" data-sec="Diritti d'uso" ${sezAperte.has("Diritti d'uso") ? "open" : ""}><summary data-act="sez" data-sec="Diritti d'uso"><h2>Diritti d'uso</h2>${icon.chev}</summary><div class="sbody"><div class="group">
           ${st.canali.map(c => `<div class="field"><input class="in grow" value="${esc(c.nome)}" data-c="${c.id}" data-f="nome"><input class="in n xs" inputmode="decimal" value="${pIn(c.perc)}" data-c="${c.id}" data-f="perc" data-k="pct"><span class="muted">%</span><input type="checkbox" class="chk" title="Predefinito" ${c.def ? 'checked' : ''} data-c="${c.id}" data-f="def"></div>`).join('')}
           <p class="small muted" style="margin:6px 0">Spunta = canale attivo di default nei nuovi preventivi.</p>
           ${st.durate.map(d => `<div class="field"><label class="grow">Durata ${esc(d.nome)}</label><span class="muted">×</span><input class="in n xs" inputmode="decimal" value="${nIn(d.mult)}" data-d="${d.id}" data-f="mult" data-k="num"></div>`).join('')}
           ${st.territori.map(t => `<div class="field"><label class="grow">Territorio ${esc(t.nome)}</label><span class="muted">×</span><input class="in n xs" inputmode="decimal" value="${nIn(t.mult)}" data-t="${t.id}" data-f="mult" data-k="num"></div>`).join('')}
           <div class="field"><label class="grow">Supplemento esclusiva</label>${sIn('esclusiva', st.esclusiva, { pct: true, cls: 'xs' })}<span class="muted">%</span></div>
-        </div></div>
+        </div></div></details>
 
-        <div class="section"><h2>Fisco (forfettario)</h2><div class="group">
+        <details class="section sset" data-sec="Fisco (forfettario)" ${sezAperte.has("Fisco (forfettario)") ? "open" : ""}><summary data-act="sez" data-sec="Fisco (forfettario)"><h2>Fisco (forfettario)</h2>${icon.chev}</summary><div class="sbody"><div class="group">
           <div class="field"><label class="grow">Rivalsa INPS</label>${sIn('fisc.rivalsa', f.rivalsa, { pct: true, cls: 'sm' })}<span class="muted">%</span></div>
           <div class="field"><label class="grow">Coefficiente di redditività</label>${sIn('fisc.coeff', f.coeff, { pct: true, cls: 'sm' })}<span class="muted">%</span></div>
           <div class="field"><label class="grow">Aliquota INPS</label>${sIn('fisc.inps', f.inps, { pct: true, cls: 'sm' })}<span class="muted">%</span></div>
@@ -392,9 +393,9 @@
           <div class="field"><label class="grow">Marca da bollo</label>${sIn('fisc.bollo', f.bollo, { num: true, cls: 'sm' })}<span class="muted">€</span></div>
           <div class="field"><label class="grow">Bollo oltre</label>${sIn('fisc.sogliaBollo', f.sogliaBollo, { num: true, cls: 'sm' })}<span class="muted">€</span></div>
           <div class="field"><label class="grow muted">Moltiplicatore netto</label><span class="calc" data-out="molt">${C.moltiplicatoreNetto(f).toFixed(6).replace('.', ',')}</span></div>
-        </div><p class="small muted">Listino, licenze e fisco valgono per i nuovi preventivi. Per aggiornare un preventivo esistente: menu ⋯ → Aggiorna al listino attuale.</p></div>
+        </div><p class="small muted">Listino, licenze e fisco valgono per i nuovi preventivi. Per aggiornare un preventivo esistente: menu ⋯ → Aggiorna al listino attuale.</p></div></details>
 
-        <div class="section"><h2>Dati</h2><div class="stack">
+        <details class="section sset" data-sec="Dati" ${sezAperte.has("Dati") ? "open" : ""}><summary data-act="sez" data-sec="Dati"><h2>Dati</h2>${icon.chev}</summary><div class="sbody"><div class="stack">
           <button class="btn" data-act="backup">Salva backup</button>
           <p class="small muted" style="margin:6px 2px">${isIOS ? 'Si apre il foglio Condividi: scegli “Salva in File” e la cartella (iPhone o iCloud Drive).' : 'Scegli dove salvare il file. Se il browser non lo chiede, lo trovi nella cartella Download.'}
             ${S.ultimoBackup ? '<br>Ultimo backup: ' + P.dfmt(new Date(S.ultimoBackup).toISOString().slice(0, 10)) + '.' : '<br>Nessun backup ancora salvato.'}</p>
@@ -402,7 +403,7 @@
           <p class="small muted" style="margin:6px 2px">Il ripristino sostituisce preventivi e impostazioni di questo dispositivo. Puoi annullarlo subito dopo.</p>
           <button class="btn sec" data-act="esempio">Aggiungi preventivo di esempio</button>
           <p class="small muted">I dati restano solo su questo dispositivo. iPhone e Mac hanno archivi separati: usa il backup per spostarli. Se salvi su iCloud Drive, ritrovi il file anche sull'altro dispositivo.</p>
-        </div></div>
+        </div></div></details>
         <p class="small muted" style="text-align:center;margin:30px 0 60px">Preventivi · v${VERSION}</p>
       </main>`;
     window.scrollTo(0, sy);
@@ -508,6 +509,7 @@
     const act = el.dataset.act;
     if (el.tagName === 'INPUT' || el.tagName === 'SELECT') return;
     if (act === 'close-sheet') { if (e.target === el || el.tagName === 'BUTTON') closeSheet(); return; }
+    if (act === 'sez') { e.preventDefault(); const k = el.dataset.sec, d = el.parentElement; if (sezAperte.has(k)) sezAperte.delete(k); else sezAperte.add(k); d.open = sezAperte.has(k); return; }
     if (act === 'toggle-day') { e.preventDefault(); const g = findDay(el.dataset.g); g.aperta = !g.aperta; el.parentElement.open = g.aperta; save(); return; }
     if (act !== 'go') e.preventDefault();
     switch (act) {
