@@ -247,12 +247,12 @@ ${Z.CAPITOLI.map((t, i) => { const v = Z.C.filter(c => c.cap === i + 1 && accesa
   const serve = u => u && Object.entries(u).some(([k, v]) => !pari(S.x[k], v));
   const giaSalvata = s => { const a = s.d ? S.att[s.k][s.d] : S.att[s.k]; return s.v === null ? a === undefined || a === null : typeof s.v === 'object' ? JSON.stringify(a) === JSON.stringify(s.v) : pari(a, s.v); };
   function nero() {
-    const r = ctx.r, b = r.salva ? (giaSalvata(r.salva) ? (r.salva.v === null ? '' : '<button class="usa" disabled>Misura salvata</button>') : '<button class="usa" data-a="misura">Salva la misura</button>') : serve(r.usa) ? `<button class="usa" data-a="usa">${r.usaL || 'Usa nel set'}</button>` : '';
+    const r = ctx.r, b = r.salva ? (giaSalvata(r.salva) ? (r.salva.v === null ? '' : '<button class="usa" disabled>Misura salvata</button>') : `<button class="usa" data-a="misura">${r.salva.forse ? 'Salva lo stesso' : 'Salva la misura'}</button>`) : serve(r.usa) ? `<button class="usa" data-a="usa">${r.usaL || 'Usa nel set'}</button>` : '';
     return `<div class="cima"><span class="set">${ctx.sc.set.length ? 'Set ' + tx(setTxt(ctx.sc.set)) : ''}</span>${b}</div><p class="et">${tx(r.l)}</p><div class="vv"><p class="big${r.big.length > 8 ? ' lungo' : ''}">${tx(r.big)}</p><p class="res">${tx(r.res)}</p></div>${disegnaScala(r.sc)}<p class="nt">${tx(r.nt)}</p>`;
   }
   const tabella = () => { const r = ctx.r; return r.tab && r.tab.length ? `${r.tabL ? `<h2>${tx(r.tabL)}</h2>` : ''}${r.tab.map(([a, b, u], j) => u ? `<button class="tr" data-a="coppia" data-v="${j}"><span>${tx(a)}</span><span>${tx(b)}</span></button>` : `<div class="tr"><span>${tx(a)}</span><span>${tx(b)}</span></div>`).join('')}` : ''; };
   const toccata = () => ctx.sc && S.l[ctx.sc.id] && Object.keys(S.l[ctx.sc.id]).some(k => k !== 'fase' && k !== 'modo');
-  const corpo = () => ctx.campi.map(campo).join('') + scale() + (ctx.sc ? `<button class="agg" data-a="riparti"${toccata() ? '' : ' hidden'}>Riparti dai valori del set</button>` : '');
+  const corpo = () => ctx.campi.map(campo).join('') + scale() + (ctx.sc ? `<button class="agg" data-a="riparti"${toccata() ? '' : ' hidden'}>Azzera questa scheda</button>` : '');
 
   function paginaScheda(sc) {
     ctx = { sc }; S.ui.ultima = sc.id; calcola();
@@ -312,7 +312,7 @@ ${altre.length ? `<nav class="altre" aria-label="Stesso capitolo"><h2>Nello stes
       ctx = null;
       const accese = Z.C.filter(accesa).length;
       $('#vista').innerHTML = `${testata('Impostazioni')}<div class="pag">
-${ANTEPRIMA ? '' : `<h2>Backup</h2><p class="muto piccolo">I dati stanno solo su questo dispositivo: iPhone e Mac hanno archivi separati. ${S.ultimoBackup ? `Ultimo backup il ${data(S.ultimoBackup)}.` : 'Nessun backup ancora salvato.'}</p>
+${ANTEPRIMA ? '<p class="muto piccolo">Questa è un\'anteprima. Backup su file e uso offline ci sono nell\'app installata.</p>' : `<h2>Backup</h2><p class="muto piccolo">I dati stanno solo su questo dispositivo: iPhone e Mac hanno archivi separati. ${S.ultimoBackup ? `Ultimo backup il ${data(S.ultimoBackup)}.` : 'Nessun backup ancora salvato.'}</p>
 <button class="btn" data-a="backup">Salva backup</button><label class="btn sec">Ripristina da backup<input type="file" accept=".json,application/json,text/plain" hidden data-restore></label>`}
 <h2>Schede accese</h2><p class="muto piccolo" id="accese">${accese} su ${Z.C.length}. Quelle spente spariscono dall'elenco, senza perdere niente.</p>
 ${Z.CAPITOLI.map((t, i) => `<h2 style="font-size:15px;margin:22px 0 0">${i + 1}. ${t}</h2>${Z.C.filter(c => c.cap === i + 1).map(c => `<div class="riga-sw"><span>${c.n}</span><label class="sw"><input type="checkbox" data-accesa="${c.id}" aria-label="${c.n}"${accesa(c) ? ' checked' : ''}><span></span></label></div>`).join('')}`).join('')}
@@ -411,7 +411,7 @@ ${Z.CAPITOLI.map((t, i) => `<h2 style="font-size:15px;margin:22px 0 0">${i + 1}.
     tacca(el) { const r = el.parentElement; vai(r, [...r.children].indexOf(el)); },
     aggiungi(el) { const i = +el.dataset.i, f = ctx.campi[i], p = ctx.campi.slice(0, i).reverse().find(g => g.t === 'ghiera' && (g.g || g.k.replace('.', '')[0]) === f.g); scrivi(f.k, p ? leggi(p.k) : S.x.N); aggiorna(); },
     togli(el) { const f = ctx.campi[el.dataset.i]; scrivi(f.k, null); aggiorna(); },
-    riparti() { const id = ctx.sc.id; conAnnulla('Riparti dai valori del set', () => { delete S.l[id]; }); },
+    riparti() { const id = ctx.sc.id; conAnnulla('Scheda azzerata', () => { delete S.l[id]; }); },
     usa() { const r = ctx.r; conAnnulla('Set aggiornato', () => applica(r.usa, r)); },
     coppia(el) { const t = ctx.r.tab[el.dataset.v]; conAnnulla('Set aggiornato: ' + t[0] + (t[2].T !== undefined ? ', ' + t[1] : ''), () => applica(t[2])); },
     misura() { const s = ctx.r.salva; conAnnulla(s.v === null ? 'Nessuna correzione: misura tolta' : 'Misura salvata in Attrezzatura', () => { if (s.d) { if (s.v === null) delete S.att[s.k][s.d]; else S.att[s.k][s.d] = s.v; } else S.att[s.k] = s.v; }); },
@@ -488,6 +488,8 @@ ${Z.CAPITOLI.map((t, i) => `<h2 style="font-size:15px;margin:22px 0 0">${i + 1}.
     if ($('#fogli form')) $('#fogli').innerHTML = '';
     disegna(); salva(); window.scrollTo(0, casaOra ? altezza : 0);
   });
+  // Due finestre aperte sul Mac: quella ferma riprende quello che scrive l'altra.
+  window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) { carica(); disegna(); } });
   let ultimaY = 0; window.addEventListener('scroll', () => { if (eraCasa) ultimaY = window.scrollY; }, { passive: true });
 
   carica(); eraCasa = !rotta(); disegna();

@@ -15,7 +15,6 @@ vicino('pannello inverso', M.distPannello(10, 100, 15), 50, 1e-9);
 
 /* 2.1, 2.2, A.2 Stop e volte */
 for (const [s, f] of [[.1, 1.07177], [1 / 6, 1.12246], [.2, 1.1487], [.25, 1.18921], [1 / 3, 1.25992], [.5, 1.41421], [2 / 3, 1.5874], [1, 2], [2, 4], [3, 8], [5, 32], [10, 1024]]) vicino('volte ' + s, M.volte(s), f, 6e-4 * f);
-for (const [f, s] of [[2, 1], [4, 2], [8, 3], [16, 4], [64, 6], [1000, 9.97]]) vicino('ND' + f, M.stopDa(f), s, .005);
 /* 2.3 Decimi letti, terzi impostati */
 for (const [d, x] of [[.1, -.1], [.2, .133], [.3, .033], [.4, -.067], [.6, .067], [.7, -.033], [.8, -.133], [.9, .1]]) vicino('decimo ' + d, M.tacca(d, 'terzi') / 30 - d, x, .001);
 vicino('mezzo decimo', Math.abs(M.tacca(.5, 'terzi') / 30 - .5), .167, .001);
@@ -36,7 +35,6 @@ for (const sc of ['terzi', 'mezzi']) M.griglia(30, 330, sc).forEach(u => vicino(
 /* 4.5 Luce persa da vicino */
 for (const [m, x] of [[.1, .28], [.25, .64], [.5, 1.17], [.75, 1.61], [1, 2], [1.5, 2.64], [2, 3.17]]) vicino('vicino ' + m, M.vicino(m), x, .006);
 /* 4.6 Diffrazione */
-for (const [N, x] of [[5.6, 7.5], [8, 10.7], [11, 14.8], [16, 21.5], [22, 29.5], [32, 42.9]]) vicino('Airy ' + N, M.airy(N), x, .05);
 /* 4.8 Focale che lavora da vicino: 18-200 a 200 mm, 0,5 m, ingrandimento 0,22 */
 vicino('focale reale 18-200', M.focaleReale(500, .22), 75, 2);
 /* 4.9 Profondità di campo, tabelle in pieno formato */
@@ -106,7 +104,6 @@ vicino('perdita del telo', M.perditaMod(7, 1, 5, 1.41421356), 1, 1e-6);
 for (const [d, x] of [[0, 1], [.5, .77], [1, .58], [1.5, .44], [2, .32], [3, .17], [4, .09]]) vicino('seconda luce ' + d, M.aggiunge(d), x, .006);
 for (const [n, x] of [[2, 1], [3, 1.58], [4, 2], [6, 2.58], [8, 3]]) vicino(n + ' luci uguali', M.somma(Array(n).fill(6)) - 6, x, .006);
 vicino('f/8 + f/5,6', 2 ** (M.somma([6, 5]) / 2), 9.8, .01);
-vicino('due GN 28', M.sommaGN(28, 28), 39.6, .01);
 
 /* 9 Numero guida */
 vicino('GN 28 a 3,5 m', 2 ** (M.flash('N', { g: 2 * L(28), P: 0, I: 0, d: 3.5 }) / 2), 8, 1e-9);
@@ -115,7 +112,6 @@ for (const [mm, g] of [[24, 23], [35, 28], [36, 28], [50, 31], [70, 34], [75, 34
 vicino('GN APS-C 24', M.gnSB(24), 28, 1e-9); vicino('GN APS-C 50', M.gnSB(50), 34.5, 1e-9); vicino('GN APS-C 16', M.gnSB(16), 23, 1e-9);
 vicino('85 mm, APS-C su pieno formato', 2 * L(M.gnSB(85) / M.gnFX(85)), .2, .02);
 vicino('Godox 200', M.gnGX(200), 60, 1e-9);
-for (const mm of [24, 35, 50, 70, 120]) vicino('curva SB-700 ' + mm, 2 * L(M.curvaSB(mm) / M.gnFX(mm)), 0, .135);
 { const st = { g: 2 * L(31), N: 6, P: -2, I: 1 }; st.d = M.flash('d', st); for (const k of ['N', 'P', 'I']) vicino('giro ' + k, M.flash(k, st), st[k], 1e-9); vicino('GN misurato', M.gnMisurato(6, st.d, -2, 1), 31, 1e-9); }
 uguale('potenza', M.griglia(-60, 0, 'terzi').map(M.nomeP).join(' | '), '1/4 | 1/4 +0,3 | 1/4 +0,7 | 1/2 | 1/2 +0,3 | 1/2 +0,7 | 1/1');
 uguale('potenza minima', M.nomeP(-210), '1/128');

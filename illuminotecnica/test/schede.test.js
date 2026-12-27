@@ -7,6 +7,7 @@ const Z = require(path.join(__dirname, '..', 'schede.js'));
 let ok = 0, ko = 0;
 const dice = (nome, vero, extra) => { if (vero) ok++; else { ko++; if (ko < 60) console.log('SBAGLIATO', nome, extra === undefined ? '' : extra); } };
 const uguale = (nome, a, b) => dice(nome, a === b, `\n   atteso  ${b}\n   trovato ${a}`);
+const vicino = (nome, a, b, tol) => dice(nome, Math.abs(a - b) <= tol, `atteso ${b}, trovato ${a}`);
 const copia = o => JSON.parse(JSON.stringify(o));
 const sc = id => Z.C.find(c => c.id === id);
 const fai = (id, set, loc, cerca, im = 'terzi', a = {}) => Z.calcola(sc(id), { ...Z.SET0, ...set }, loc, cerca, im, { ...copia(Z.ATT0), ...a }).r;
@@ -59,6 +60,11 @@ uguale('12.7 da zona V a zona VI', fai('letture', {}, { a: 49.5, b: 66.52 }).big
 uguale('5.12 tre stop sotto, 11%', fai('ambiente', { N: 180, T: 210 }, { Nf: 180, Na: 90 }, '.bal').res, 'ambiente: 11% della luce totale');
 uguale('5.13 SB-700 a 1/500 in HSS', fai('hss', {}, { fl: 'sb', Th: 270 }, '', 'decimi').big, '−2,9 stop');
 uguale('6.9 HSS o ND8 a 1/2000', voce(fai('hss', {}, { fl: 'sb', Th: 330 }), 'Filtro che'), 'ND8 a 1/250');
+{
+  // Misura del Godox a 1/500, un stop oltre il sincro: 2,6 stop fra i due scatti vogliono dire 1,6 di perdita propria.
+  const L2 = M.aL(M.daL(85) / 2 ** 2.6), h = (L1, L2, Th = 270) => fai('hss', {}, { fl: 'gx', Th, L1, L2 });
+  vicino('Godox misurato', h(85, L2).salva.v, 1.6, .01); for (const [L1, L2, perche] of [[60, 60, /scambiate/], [60, 70, /scambiate/], [100, 60, /bruciato/], [50, 12, /troppo scura/], [85, 80, /non tornano/]]) dice(`Godox ${L1} e ${L2}: non si salva e dice perché`, !h(L1, L2).salva && perche.test(h(L1, L2).nt), h(L1, L2).nt);
+}
 // 1/1250 non è uno stop intero dal sincro: filtro intero sopra e tempo più lento della differenza.
 uguale('HSS o filtro a 1/1250', voce(fai('hss', {}, { fl: 'sb', Th: 310 }), 'Filtro che'), 'ND8 a 1/160');
 {
@@ -67,8 +73,24 @@ uguale('HSS o filtro a 1/1250', voce(fai('hss', {}, { fl: 'sb', Th: 310 }), 'Fil
   const r = fai('offset', {}, l); uguale('11.7 offset', r.big, '+0,50'); uguale('11.7 lineare', r.res, 'la catena è lineare'); uguale('11.7 salva', r.salva.v, .5);
 }
 
+/* ---------- Misure: quelle impossibili non si salvano, quelle strane si salvano «lo stesso», sempre con il motivo ---------- */
+{
+  const S8 = { mod: 's80' }, serie = o => Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['p' + i, Math.min(100, M.aL(.18 * 2 ** o(i - 3)))]));
+  for (const [id, set, loc, esito, perche] of [
+    ['misura', {}, {}, 'sì', /al buio/], ['misura', {}, { Nm: 90 }, 'forse', /lontano/], ['misura', {}, { Nm: 360 }, 'no', /lontano/], ['misura', {}, { con: 'gri', Lg: 100 }, 'no', /non si legge/], ['misura', {}, { con: 'gri', Lg: 3 }, 'no', /non si legge/], ['misura', S8, { Nm: 129, dm: 1 }, 'forse', /almeno 1,60 m/],
+    ['perdita', S8, {}, 'sì', /Stessa potenza/], ['perdita', S8, { Nm: 180 }, 'forse', /lontano/], ['perdita', S8, { Nm: 0 }, 'forse', /lontano/], ['perdita', S8, { Nm: 240 }, 'no', /non aggiunge/], ['perdita', S8, { dm: .3 }, 'no', /Ricontrolla/], ['perdita', S8, { dm: 1.2 }, 'forse', /almeno 1,60 m/], ['perdita', { mod: 'par' }, { Nm: 195 }, 'sì', /Stessa potenza/],
+    ['origine', S8, { d1: 1.6, d2: 3.2 }, 'sì', /decimo/], ['origine', S8, {}, 'forse', /non vale/], ['origine', S8, { n2: 180 }, 'no', /cala sempre/], ['origine', S8, { d2: 1.1 }, 'no', /Raddoppia/],
+    ['taratura', {}, { L1: 47, L2: 47.3, L3: 46.8 }, 'sì', /Profilo lineare/], ['taratura', {}, { L1: 25 }, 'forse', /comando sbagliato/], ['taratura', {}, { L1: 100 }, 'no', /comando sbagliato/], ['taratura', {}, { L1: 47, L2: 51 }, 'forse', /ballano/], ['taratura', {}, { L1: 30, L2: 50, L3: 70 }, 'no', /ballano/], ['taratura', {}, { L1: 47, L2: 100 }, 'sì', /1 lettura fuori/],
+    ['offset', {}, serie(p => p - .5), 'sì', /punto di partenza|partenza del cursore/], ['offset', {}, serie(p => p * .8), 'forse', /non basta/], ['offset', {}, serie(p => p - 2), 'forse', /raro/], ['offset', {}, { p0: 50, p1: 50, p2: 50 }, 'no', /più chiaro/], ['offset', {}, { p0: 80, p1: 50, p2: 20 }, 'no', /più chiaro/],
+    ['ottiche', {}, { La: 47, Lb: 49.5 }, 'sì', /cambia solo/], ['ottiche', {}, { La: 30, Lb: 49.5 }, 'forse', /mezzo stop/], ['ottiche', {}, { La: 10, Lb: 90 }, 'no', /mezzo stop/], ['ottiche', {}, { La: 100, Lb: 100 }, 'no', /non si legge/]
+  ]) {
+    const r = fai(id, set, loc), e = r.salva ? (r.salva.forse ? 'forse' : 'sì') : 'no';
+    uguale(`misura ${id} ${JSON.stringify(loc)}`, e, esito); dice(`motivo ${id} ${JSON.stringify(loc)}`, perche.test(r.nt), r.nt);
+  }
+  uguale('ottiche senza riferimento', fai('ottiche', {}, { La: 47, Lc: 50 }).res, 'manca la lettura del 50 mm');
+}
+
 /* ---------- Andata e ritorno: quello che trovo da una parte deve tornare dall'altra ---------- */
-const vicino = (nome, a, b, tol) => dice(nome, Math.abs(a - b) <= tol, `atteso ${b}, trovato ${a}`);
 const pos = r => r.sc && r.sc.pos;
 for (const mod of Object.keys(Z.MOD)) for (const x of [-60, -30, 30, 45]) for (const d of [.6, 1.2, 2.5]) {
   const r = fai('sposta', { d, mod }, { x }, '.d2'); if (!r.sc) continue;

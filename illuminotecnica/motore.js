@@ -65,7 +65,6 @@
 
   /* ---------- Stop ---------- */
   const volte = x => 2 ** x;
-  const stopDa = v => L(v);
 
   /* ---------- Angolo e riflesso ---------- */
   // Quanto cambia la luce perché arriva di lato: davanti e lato sono le due misure sul piano.
@@ -111,13 +110,11 @@
   // Sulla D7000 il display dell'SB-700 segna la focale APS-C.
   const gnSB = mm => gnFX(mm * 1.5);
   const gnGX = mm => 60 * (mm / 200) ** 0.3;
-  const curvaSB = mm => 9.23 * mm ** 0.3015;
   // g = 2·log2(numero guida), già al netto del modificatore; N, P, I in stop; d in metri.
   const flash = (cerco, { g, N, P, I, d }) =>
     cerco === 'N' ? g + P + I - 2 * L(d) : cerco === 'P' ? N + 2 * L(d) - g - I : cerco === 'I' ? N + 2 * L(d) - g - P : 2 ** ((g + P + I - N) / 2);
   const gnMisurato = (N, d, P, I) => 2 ** ((N + 2 * L(d) - P - I) / 2);
   const perditaMod = (nNuda, dNuda, nMod, dMod) => nNuda - nMod - 2 * L(dMod / dNuda);
-  const sommaGN = (a, b) => Math.hypot(a, b);
 
   // Fascio: angoli Nikon in formato pieno, orizzontale e verticale, come mezza apertura a 1 metro.
   const ANG = [[24, 78, 60], [35, 60, 45], [50, 46, 34], [70, 36, 26], [120, 25, 18]].map(([m, h, v]) => [m, Math.tan(h * Math.PI / 360), Math.tan(v * Math.PI / 360)]);
@@ -161,7 +158,6 @@
   /* ---------- Obiettivo: lunghezze in mm ---------- */
   const LATO = 23.6;
   const vicino = m => 2 * L(1 + m);
-  const airy = N => 2.44 * 0.55 * N;
   const fascia = (f, N, s, c) => { const h = f * f / (N * c), a = s - f; return { h, da: h * s / (h + a), a: a < h ? h * s / (h - a) : Infinity }; };
   const daEstremi = (f, p, q, c) => { const s = 2 / (1 / p + 1 / q); return { s, N: f * f * s * (1 / p - 1 / q) / (2 * c * (s - f)) }; };
   const profVicino = (N, m, c) => 2 * N * c * (1 + m) / (m * m);
@@ -190,11 +186,11 @@
   }
 
   const M = {
-    L, PASSO, N1, nf, parti, nomeN, nomeT, nomeI, nomeP, nomeS, nomeE, frazione, lunga, griglia, tacca, volte, stopDa,
+    L, PASSO, N1, nf, parti, nomeN, nomeT, nomeI, nomeP, nomeS, nomeE, frazione, lunga, griglia, tacca, volte,
     taglio, latoPer, pannello, distPannello, caduta, distanza, arretra, sfumatura,
-    gnFX, gnSB, gnGX, curvaSB, flash, gnMisurato, perditaMod, sommaGN, fascio, distFascio, zoomPer, cerchio, durata, durataVera, hss,
+    gnFX, gnSB, gnGX, flash, gnMisurato, perditaMod, fascio, distFascio, zoomPer, cerchio, durata, durataVera, hss,
     somma, aggiunge, rSorgenti, rSoggetto, daSorgenti, daSoggetto, latoLuce, daLati, quota,
-    LATO, vicino, airy, fascia, daEstremi, profVicino, nVicino, mVicino, scatti, stessaInquadratura, focaleReale,
+    LATO, vicino, fascia, daEstremi, profVicino, nVicino, mVicino, scatti, stessaInquadratura, focaleReale,
     daL, aL, daZona, aZona, stopLab, serie
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = M;

@@ -13,6 +13,7 @@ body {
 }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+button, a, summary, label, select { touch-action: manipulation; }
 a { color: inherit; }
 h1, h2, h3, p { margin: 0; }
 :focus-visible { outline: 2px solid var(--nero); outline-offset: 2px; }
@@ -108,7 +109,7 @@ h1, h2, h3, p { margin: 0; }
 .dist { display: flex; gap: 8px; align-items: center; padding: 8px 0; }
 .dist > button { flex: 0 0 44px; height: 44px; border: 1px solid var(--fline); border-radius: 10px; background: var(--field); font-size: 22px; line-height: 1; }
 .in { width: 100%; height: 44px; border: 1px solid var(--fline); border-radius: 10px; background: var(--field); text-align: center; font-size: 19px; font-weight: 600; padding: 0 6px; scroll-margin: 280px 0 40px; }
-.in::placeholder { color: var(--fg3); font-weight: 400; }
+.in::placeholder { color: #8e8e93; font-weight: 400; }
 .in:focus { outline: 2px solid var(--nero); outline-offset: -1px; }
 .dist .in { flex: 1 1 60px; }
 .dist .seg { flex: 0 0 96px; }
@@ -148,7 +149,6 @@ select { width: 100%; appearance: none; -webkit-appearance: none; border: 1px so
 .sw input:focus-visible + span { outline: 2px solid var(--nero); outline-offset: 2px; }
 .agg { border: 0; background: none; min-height: 48px; padding: 0; font-size: 15px; font-weight: 600; text-align: left; }
 .agg.rosso { color: var(--danger); font-weight: 400; }
-.piede { padding: 12px 0 4px; }
 
 /* ---------- Righe calcolate ---------- */
 .tab { padding-top: 14px; }
