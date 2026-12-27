@@ -1,7 +1,7 @@
 const path = require('path');
 const app = process.argv[2];
-globalThis.Calc = require(path.join(app, 'calc.js'));
-const D = require(path.join(app, 'defaults.js'));
+globalThis.Calc = require(path.resolve(app, 'calc.js'));
+const D = require(path.resolve(app, 'defaults.js'));
 const assert = require('assert');
 const C = Calc;
 const s = D.settingsIniziali();
