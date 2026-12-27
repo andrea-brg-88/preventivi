@@ -3,7 +3,7 @@
   'use strict';
   const C = window.Calc, D = window.Defaults, P = window.PDF;
   const KEY = 'preventivi-pwa-v1';
-  const VERSION = '1.2.1';
+  const VERSION = '1.2.2';
   const TIPI = ['Servizi', 'Shooting', 'Post', 'Extra'];
   const UNITA = { h: 'ore', gg: 'giorni', img: 'immagini', forfait: 'forfait' };
   const $app = document.getElementById('app');
