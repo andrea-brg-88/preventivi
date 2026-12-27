@@ -46,7 +46,7 @@
     s.x = pulisciSet(d.x); s.l = pulisciSchede(d.l);
     if (d.att && typeof d.att === 'object') {
       const a = d.att, numeri = o => Object.fromEntries(Object.entries(o || {}).filter(e => num(e[1])));
-      for (const k of ['gn', 'gm', 'per', 'ar', 'lato']) s.att[k] = numeri(a[k]);
+      for (const k of ['gn', 'gm', 'per', 'dove', 'ar', 'lato']) s.att[k] = Object.fromEntries(Object.entries(numeri(a[k])).filter(e => k === 'per' || e[1] > 0));
       for (const k of ['s80', 's40']) if (a.teli && a.teli[k] === 2) s.att.teli[k] = 2;
       if (Array.isArray(a.gr) && a.gr.length === 3 && a.gr.every(g => num(g) && g >= 1 && g <= 90)) s.att.gr = [...a.gr];
       for (const k of ['hss', 'inc', 'spot']) if (num(a[k])) s.att[k] = a[k];
@@ -77,11 +77,14 @@
   }
   function conAnnulla(t, fn) { prima = JSON.stringify(S); fn(); salva(); disegna(); toast(t, true); }
   function foglio(html, fatto) {
-    const da = document.activeElement;
+    const da = document.activeElement; $('.toast')?.remove();
     $('#fogli').innerHTML = `<div class="foglio" data-a="fuori"><form role="dialog" aria-modal="true">${html}</form></div>`;
     const f = $('#fogli form'), via = () => { $('#fogli').innerHTML = ''; da && da.focus && da.focus({ preventScroll: true }); };
-    f.addEventListener('submit', e => { e.preventDefault(); if (fatto(f) !== false) via(); });
-    f._via = via; const p = f.querySelector('input'); if (p) { p.focus(); p.select(); }
+    // Pulsante e tasto Invio chiamano _ok, senza invio del modulo: il foglio funziona anche dove il browser lo blocca.
+    f._via = via; f._ok = () => { if (fatto(f) !== false) via(); };
+    f.addEventListener('submit', e => e.preventDefault());
+    f.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target.matches('input')) { e.preventDefault(); f._ok(); } });
+    const p = f.querySelector('input'); if (p) { p.focus(); p.select(); }
   }
 
   /* ---------- Rotte: #flash, #set, #attrezzatura… ---------- */
@@ -245,7 +248,7 @@ ${Z.CAPITOLI.map((t, i) => { const v = Z.C.filter(c => c.cap === i + 1 && accesa
   /* ---------- Risposta ---------- */
   const pari = (a, b) => num(a) && num(b) ? Math.abs(a - b) < .0006 : a === b;
   const serve = u => u && Object.entries(u).some(([k, v]) => !pari(S.x[k], v));
-  const giaSalvata = s => { const a = s.d ? S.att[s.k][s.d] : S.att[s.k]; return s.v === null ? a === undefined || a === null : typeof s.v === 'object' ? JSON.stringify(a) === JSON.stringify(s.v) : pari(a, s.v); };
+  const giaSalvata = s => { const a = s.d ? S.att[s.k][s.d] : S.att[s.k]; return s.v === null ? a === undefined || a === null : typeof s.v === 'object' ? JSON.stringify(a) === JSON.stringify(s.v) : pari(a, s.v) && (!s.m || S.att.dove[s.k + '|' + s.d] === s.m); };
   function nero() {
     const r = ctx.r, b = r.salva ? (giaSalvata(r.salva) ? (r.salva.v === null ? '' : '<button class="usa" disabled>Misura salvata</button>') : `<button class="usa" data-a="misura">${r.salva.forse ? 'Salva lo stesso' : 'Salva la misura'}</button>`) : serve(r.usa) ? `<button class="usa" data-a="usa">${r.usaL || 'Usa nel set'}</button>` : '';
     return `<div class="cima"><span class="set">${ctx.sc.set.length ? 'Set ' + tx(setTxt(ctx.sc.set)) : ''}</span>${b}</div><p class="et">${tx(r.l)}</p><div class="vv"><p class="big${r.big.length > 8 ? ' lungo' : ''}">${tx(r.big)}</p><p class="res">${tx(r.res)}</p></div>${disegnaScala(r.sc)}<p class="nt">${tx(r.nt)}</p>`;
@@ -275,9 +278,9 @@ ${altre.length ? `<nav class="altre" aria-label="Stesso capitolo"><h2>Nello stes
   // Tutto quello che è stato misurato, in un elenco solo: serve a vederlo e a toglierlo.
   function misure() {
     const a = S.att, o = [], fl = k => Z.FLASH[k.split('|')[0]].n, md = m => Z.nomeMod(m, a), segno = v => (v > 0 ? '+' : v < 0 ? '−' : '') + M.nf(Math.abs(v));
-    for (const k in a.gn) { const [f, z] = k.split('|'); o.push([`${fl(k)}, zoom ${z}`, `Numero guida ${Z.tr(M.nf(a.gn[k], 1))}, di partenza ${Z.tr(M.nf(Z.gnDich(f, +z), 1))}`, ['gn', k]]); }
-    for (const k in a.gm) o.push([`${fl(k)}, ${md(k.split('|')[1]).toLowerCase()}`, `Numero guida ${Z.tr(M.nf(a.gm[k], 1))}`, ['gm', k]]);
-    for (const k in a.per) o.push([`${md(k.split('|')[1])}, ${fl(k)}`, `Toglie ${Z.st(a.per[k])}, di solito circa ${Z.st(Z.perTipica(k.split('|')[1], a), 1)}`, ['per', k]]);
+    for (const k in a.gn) { const [f, z] = k.split('|'); o.push([`${fl(k)}, zoom ${z}`, `Numero guida ${Z.misurato(Z.tr(M.nf(a.gn[k], 1)), 'gn|' + k, a)}, di partenza ${Z.tr(M.nf(Z.gnDich(f, +z), 1))}`, ['gn', k]]); }
+    for (const k in a.gm) o.push([`${fl(k)}, ${md(k.split('|')[1]).toLowerCase()}`, `Numero guida ${Z.misurato(Z.tr(M.nf(a.gm[k], 1)), 'gm|' + k, a)}`, ['gm', k]]);
+    for (const k in a.per) o.push([`${md(k.split('|')[1])}, ${fl(k)}`, `Toglie ${Z.misurato(Z.st(a.per[k]), 'per|' + k, a)}`, ['per', k]]);
     for (const k in a.ar) o.push([md(k), `La luce nasce ${Z.fd(a.ar[k])} più indietro`, ['ar', k]]);
     if (a.hss !== null) o.push(['Godox in HSS', `Perde ${Z.st(a.hss)} a 1/250`, ['hss']]);
     if (a.inc !== null) o.push(['Sekonic e D7000', `Esposizione ${segno(a.inc)} in Lightroom`, ['inc']]);
@@ -360,7 +363,7 @@ ${Z.CAPITOLI.map((t, i) => `<h2 style="font-size:15px;margin:22px 0 0">${i + 1}.
   /* ---------- Set salvati ---------- */
   function chiediSet(e) {
     const o = e || aperto();
-    foglio(`<h2>${e ? 'Nome e nota' : 'Salva il set'}</h2><div><label class="lab" for="f-nome">Nome</label><input id="f-nome" maxlength="80" autocomplete="off" enterkeyhint="done" value="${o ? esc(o.nome) : ''}" placeholder="Flacone, fondo nero"></div><div><label class="lab" for="f-nota">Nota</label><textarea id="f-nota" maxlength="600" placeholder="Bandiera a sinistra, pannello argento sotto">${o ? esc(o.nota) : ''}</textarea></div><button class="btn">${!e && o ? 'Salva come nuovo set' : 'Salva'}</button>${!e && o ? `<button type="button" class="btn sec" data-a="aggiorna-set">Aggiorna «${esc(o.nome)}»</button>` : ''}<button type="button" class="agg" data-a="chiudi" style="text-align:center">Chiudi</button>`, f => {
+    foglio(`<h2>${e ? 'Nome e nota' : 'Salva il set'}</h2><div><label class="lab" for="f-nome">Nome</label><input id="f-nome" maxlength="80" autocomplete="off" enterkeyhint="done" value="${o ? esc(o.nome) : ''}" placeholder="Flacone, fondo nero"></div><div><label class="lab" for="f-nota">Nota</label><textarea id="f-nota" maxlength="600" placeholder="Bandiera a sinistra, pannello argento sotto">${o ? esc(o.nota) : ''}</textarea></div><button type="button" class="btn" data-a="fatto">${!e && o ? 'Salva come nuovo set' : 'Salva'}</button>${!e && o ? `<button type="button" class="btn sec" data-a="aggiorna-set">Aggiorna «${esc(o.nome)}»</button>` : ''}<button type="button" class="agg" data-a="chiudi" style="text-align:center">Chiudi</button>`, f => {
       const nome = f.querySelector('#f-nome').value.trim(), nota = f.querySelector('#f-nota').value.trim();
       if (!nome) { f.querySelector('#f-nome').focus(); return false; }
       if (e) conAnnulla('Set aggiornato', () => { e.nome = nome; e.nota = nota; });
@@ -400,7 +403,7 @@ ${Z.CAPITOLI.map((t, i) => `<h2 style="font-size:15px;margin:22px 0 0">${i + 1}.
   const fermaA = (el, a) => { const { i, v } = el.dataset; const n = $(`#campi [data-a="${a}"]${i !== undefined ? `[data-i="${i}"]` : ''}${v !== undefined ? `[data-v="${v}"]` : ''}`); if (n) n.focus({ preventScroll: true }); };
   const AZ = {
     annulla() { if (prima) { S = pulisci(JSON.parse(prima)); prima = null; salva(); disegna(); } $('.toast')?.remove(); },
-    fuori(el, e) { if (e.target === el) $('#fogli form')._via(); }, chiudi() { $('#fogli form')._via(); },
+    fuori(el, e) { if (e.target === el) $('#fogli form')._via(); }, chiudi() { $('#fogli form')._via(); }, fatto() { $('#fogli form')._ok(); },
     indietro() { if (daCasa) history.back(); else vaiA(''); },
     stella(el) { const id = ctx.sc.id, a = S.ui.stelle, si = !a.includes(id); S.ui.stelle = si ? [...a, id] : a.filter(x => x !== id); el.setAttribute('aria-pressed', si); salva(); casa(); toast(si ? 'Aggiunta alle scorciatoie' : 'Tolta dalle scorciatoie'); },
     cerca(el) { S.ui.cerca[ctx.sc.id] = el.dataset.v; calcola(); $('#campi').innerHTML = corpo(); posa(); $('#ans').innerHTML = nero(); $('#tab').innerHTML = tabella(); aggCasa(); salva(); },
@@ -414,8 +417,8 @@ ${Z.CAPITOLI.map((t, i) => `<h2 style="font-size:15px;margin:22px 0 0">${i + 1}.
     riparti() { const id = ctx.sc.id; conAnnulla('Scheda azzerata', () => { delete S.l[id]; }); },
     usa() { const r = ctx.r; conAnnulla('Set aggiornato', () => applica(r.usa, r)); },
     coppia(el) { const t = ctx.r.tab[el.dataset.v]; conAnnulla('Set aggiornato: ' + t[0] + (t[2].T !== undefined ? ', ' + t[1] : ''), () => applica(t[2])); },
-    misura() { const s = ctx.r.salva; conAnnulla(s.v === null ? 'Nessuna correzione: misura tolta' : 'Misura salvata in Attrezzatura', () => { if (s.d) { if (s.v === null) delete S.att[s.k][s.d]; else S.att[s.k][s.d] = s.v; } else S.att[s.k] = s.v; }); },
-    'togli-misura'(el) { const [k, d] = JSON.parse(el.dataset.v); conAnnulla('Misura tolta', () => { if (d) delete S.att[k][d]; else S.att[k] = null; }); },
+    misura() { const s = ctx.r.salva; conAnnulla(s.v === null ? 'Nessuna correzione: misura tolta' : 'Misura salvata in Attrezzatura', () => { if (s.d) { if (s.v === null) delete S.att[s.k][s.d]; else S.att[s.k][s.d] = s.v; if (s.m) S.att.dove[s.k + '|' + s.d] = s.m; } else S.att[s.k] = s.v; }); },
+    'togli-misura'(el) { const [k, d] = JSON.parse(el.dataset.v); conAnnulla('Misura tolta', () => { if (d) { delete S.att[k][d]; delete S.att.dove[k + '|' + d]; } else S.att[k] = null; }); },
     teli(el) { const [k, v] = el.dataset.v.split(':'); S.att.teli[k] = +v; salva(); PAGINE.attrezzatura(); aggCasa(); $(`[data-a="teli"][data-v="${k}:${v}"]`).focus({ preventScroll: true }); },
     'salva-set'() { chiediSet(); },
     'aggiorna-set'() { const e = aperto(), f = $('#fogli form'), nome = f.querySelector('#f-nome').value.trim() || e.nome, nota = f.querySelector('#f-nota').value.trim(); f._via(); conAnnulla('Set aggiornato', () => Object.assign(e, { nome, nota, data: Date.now(), x: copia(S.x), l: copia(S.l) })); },

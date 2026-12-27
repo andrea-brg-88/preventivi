@@ -85,6 +85,9 @@ vicino('distanza per 1 stop', M.distanza(1, 1), Math.SQRT2, 1e-9);
 for (const [a, x] of [[.5, 3.17], [1, 2], [1.5, 1.47], [2, 1.17], [3, .83], [4, .64], [6, .44]]) vicino('sfondo ' + a, M.caduta(a, a + 1), x, .006);
 /* 8.4 Softbox: raddoppiando la distanza */
 for (const [k, x, t] of [[.5, 1.2, .05], [1, 1.7, .05], [1.5, 1.85, .02], [2, 1.9, .03], [3, 1.96, .01], [5, 1.99, .01]]) vicino(`softbox a ${k} lati`, M.caduta(k, 2 * k, { W: 1 }), x, t);
+/* 8.4 Terza colonna: luce che manca rispetto a una misura fatta lontano */
+for (const [k, x, t] of [[.5, 1.2, .05], [1, .4, .05], [1.5, .2, .03], [2, .1, .03], [3, .05, .01], [5, .02, .01]]) vicino(`softbox a ${k} lati, luce che manca`, M.manca(k * .8, { W: .8 }), x, t);
+for (const s of [{ W: .4 }, { W: .8 }, { W: .6, tondo: 1 }, { W: .8, tondo: 1 }]) vicino('lontano non manca niente ' + JSON.stringify(s), M.manca(60 * s.W, s), 0, .001);
 /* 8.7 Stessa ombra, caduta diversa */
 vicino('40 a 40, 20 cm oltre', M.caduta(.4, .6, { W: .4 }), .96, .02);
 vicino('80 a 80, 20 cm oltre', M.caduta(.8, 1, { W: .8 }), .51, .02);
@@ -112,7 +115,11 @@ for (const [mm, g] of [[24, 23], [35, 28], [36, 28], [50, 31], [70, 34], [75, 34
 vicino('GN APS-C 24', M.gnSB(24), 28, 1e-9); vicino('GN APS-C 50', M.gnSB(50), 34.5, 1e-9); vicino('GN APS-C 16', M.gnSB(16), 23, 1e-9);
 vicino('85 mm, APS-C su pieno formato', 2 * L(M.gnSB(85) / M.gnFX(85)), .2, .02);
 vicino('Godox 200', M.gnGX(200), 60, 1e-9);
-{ const st = { g: 2 * L(31), N: 6, P: -2, I: 1 }; st.d = M.flash('d', st); for (const k of ['N', 'P', 'I']) vicino('giro ' + k, M.flash(k, st), st[k], 1e-9); vicino('GN misurato', M.gnMisurato(6, st.d, -2, 1), 31, 1e-9); }
+for (const s of [null, { ar: .3 }, { W: .4 }, { W: .8 }, { W: .6, tondo: 1 }]) for (const N of [5, 6, 8]) {
+  const st = { g: 2 * L(31), N, P: -2, I: 1, s }, n = JSON.stringify(s) + ' f' + N; st.d = M.flash('d', st); if (st.d === null) { vicino('non ci arriva solo da attaccato ' + n, N > M.flash('N', { ...st, d: .001 }), true, 0); continue; }
+  for (const k of ['N', 'P', 'I']) vicino('giro ' + k + n, M.flash(k, st), st[k], 1e-6); vicino('GN misurato' + n, M.gnMisurato(N, st.d, -2, 1) * 2 ** (M.manca(st.d, s) / 2), 31, 1e-5);
+  vicino('perdita misurata' + n, M.perditaMod(9, 2, M.flash('N', { g: 9 + 2 * L(2) - 1.3, P: 0, I: 0, d: st.d, s }), st.d) - M.manca(st.d, s), 1.3, 1e-6);
+}
 uguale('potenza', M.griglia(-60, 0, 'terzi').map(M.nomeP).join(' | '), '1/4 | 1/4 +0,3 | 1/4 +0,7 | 1/2 | 1/2 +0,3 | 1/2 +0,7 | 1/1');
 uguale('potenza minima', M.nomeP(-210), '1/128');
 

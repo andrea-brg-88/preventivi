@@ -77,8 +77,8 @@ uguale('HSS o filtro a 1/1250', voce(fai('hss', {}, { fl: 'sb', Th: 310 }), 'Fil
 {
   const S8 = { mod: 's80' }, serie = o => Object.fromEntries(Array.from({ length: 7 }, (_, i) => ['p' + i, Math.min(100, M.aL(.18 * 2 ** o(i - 3)))]));
   for (const [id, set, loc, esito, perche] of [
-    ['misura', {}, {}, 'sì', /al buio/], ['misura', {}, { Nm: 90 }, 'forse', /lontano/], ['misura', {}, { Nm: 360 }, 'no', /lontano/], ['misura', {}, { con: 'gri', Lg: 100 }, 'no', /non si legge/], ['misura', {}, { con: 'gri', Lg: 3 }, 'no', /non si legge/], ['misura', S8, { Nm: 129, dm: 1 }, 'forse', /almeno 1,60 m/],
-    ['perdita', S8, {}, 'sì', /Stessa potenza/], ['perdita', S8, { Nm: 180 }, 'forse', /lontano/], ['perdita', S8, { Nm: 0 }, 'forse', /lontano/], ['perdita', S8, { Nm: 240 }, 'no', /non aggiunge/], ['perdita', S8, { dm: .3 }, 'no', /Ricontrolla/], ['perdita', S8, { dm: 1.2 }, 'forse', /almeno 1,60 m/], ['perdita', { mod: 'par' }, { Nm: 195 }, 'sì', /Stessa potenza/],
+    ['misura', {}, {}, 'sì', /al buio/], ['misura', {}, { Nm: 90 }, 'forse', /lontano/], ['misura', {}, { Nm: 360 }, 'no', /lontano/], ['misura', {}, { con: 'gri', Lg: 100 }, 'no', /non si legge/], ['misura', {}, { con: 'gri', Lg: 3 }, 'no', /non si legge/], ['misura', S8, { Nm: 180, dm: 1 }, 'sì', /almeno 1,60 m/],
+    ['perdita', S8, {}, 'sì', /Stessa potenza/], ['perdita', S8, { Nm: 180 }, 'forse', /lontano/], ['perdita', S8, { Nn: 240, Nm: 0 }, 'no', /Ricontrolla/], ['perdita', S8, { Nm: 0 }, 'forse', /lontano/], ['perdita', S8, { Nm: 240 }, 'no', /non aggiunge/], ['perdita', S8, { dm: 1.2 }, 'sì', /almeno 1,60 m/], ['perdita', { mod: 'par' }, { Nm: 195 }, 'sì', /Stessa potenza/],
     ['origine', S8, { d1: 1.6, d2: 3.2 }, 'sì', /decimo/], ['origine', S8, {}, 'forse', /non vale/], ['origine', S8, { n2: 180 }, 'no', /cala sempre/], ['origine', S8, { d2: 1.1 }, 'no', /Raddoppia/],
     ['taratura', {}, { L1: 47, L2: 47.3, L3: 46.8 }, 'sì', /Profilo lineare/], ['taratura', {}, { L1: 25 }, 'forse', /comando sbagliato/], ['taratura', {}, { L1: 100 }, 'no', /comando sbagliato/], ['taratura', {}, { L1: 47, L2: 51 }, 'forse', /ballano/], ['taratura', {}, { L1: 30, L2: 50, L3: 70 }, 'no', /ballano/], ['taratura', {}, { L1: 47, L2: 100 }, 'sì', /1 lettura fuori/],
     ['offset', {}, serie(p => p - .5), 'sì', /punto di partenza|partenza del cursore/], ['offset', {}, serie(p => p * .8), 'forse', /non basta/], ['offset', {}, serie(p => p - 2), 'forse', /raro/], ['offset', {}, { p0: 50, p1: 50, p2: 50 }, 'no', /più chiaro/], ['offset', {}, { p0: 80, p1: 50, p2: 20 }, 'no', /più chiaro/],
@@ -87,6 +87,28 @@ uguale('HSS o filtro a 1/1250', voce(fai('hss', {}, { fl: 'sb', Th: 310 }), 'Fil
     const r = fai(id, set, loc), e = r.salva ? (r.salva.forse ? 'forse' : 'sì') : 'no';
     uguale(`misura ${id} ${JSON.stringify(loc)}`, e, esito); dice(`motivo ${id} ${JSON.stringify(loc)}`, perche.test(r.nt), r.nt);
   }
+  // Quello che misuri a una distanza deve tornare identico quando usi la luce a quella distanza, qualunque accessorio sia montato.
+  // Vale anche se dopo correggi le misure del telo, o scopri che la luce nasce più indietro: la lettura resta quella.
+  const salvata = r => ({ [r.salva.k]: { [r.salva.d]: r.salva.v }, dove: { [`${r.salva.k}|${r.salva.d}`]: r.salva.m } });
+  for (const fl of ['sb', 'gx']) for (const mod of Object.keys(Z.MOD)) for (const d of [.4, .6, 1, 2.5]) for (const poi of [{}, { ar: { [mod]: .3 } }, { lato: { [mod]: 1 } }]) for (const prima of [{}, poi]) {
+    const z = fl === 'sb' ? { zsb: 24 } : { zgx: 35 }, set = { flash: fl, mod, d, P: -30, I: 0, ...z }, letta = 171, n = `${fl} ${mod} ${d} ${JSON.stringify(poi)}`, m = fai('misura', set, { Nm: letta, dm: d }, '', 'terzi', prima);
+    if (m.salva) { const u = fai('flash', set, {}, 'N', 'terzi', { ...poi, ...salvata(m) }); vicino('misura e usa ' + n, u.sc.pos * 30, letta, .3); dice('dove hai misurato non chiede altro ' + n, /qui lavora la tua misura/.test(u.nt), u.nt); vicino('numero guida = diaframma per distanza ' + n, m.salva.v, 2 ** (letta / 60) * d * Math.SQRT2, .006); }
+    if (mod === 'nudo') continue;
+    const p = fai('perdita', set, { Nn: 240, dn: 1, Nm: letta, dm: d }, '', 'terzi', prima); if (!p.salva || !p.salva.v) continue;
+    const gn = `${fl}|${fl === 'sb' ? 24 : 35}`, s = salvata(p), con = fai('flash', { ...set, P: 0 }, {}, 'N', 'terzi', { ...poi, ...s, gn: { [gn]: 16 }, dove: { ...s.dove, ['gn|' + gn]: 1 } });
+    if (con.sc) vicino('perdita e usa ' + n, con.sc.pos * 30, letta, .4);
+  }
+  // Lontano da dove hai misurato il margine cresce dalla parte giusta.
+  const mis = m => ({ gm: { 'sb|s80': 17 }, dove: { 'gm|sb|s80': m } }), da = (m, d, c = 'N', o = {}) => fai('flash', { mod: 's80', d, P: -30, I: 0, ...o }, {}, c, 'terzi', mis(m));
+  for (const [m, d, c, su, giu, testo] of [[1.6, .6, 'N', 1, 0, /0,5 stop in più/], [1.6, .6, 'P', 0, 1, /0,5 stop in più/], [.6, 2.5, 'N', 0, 1, /a 60 cm, dove l'hai misurato.*0,6 stop in meno/], [.6, 2.5, 'I', 1, 0, /0,6 stop in meno/], [.6, .6, 'N', 0, 0, /qui lavora/], [2, 3, 'N', 0, 0, /qui lavora/]]) {
+    const r = da(m, d, c, c === 'I' ? { N: 150 } : {}), n = `misurato a ${m}, usato a ${d}, ${c}`; if (!r.sc) { dice(n, false, r.big); continue; }
+    uguale(n + ' sopra', r.sc.hi > .3, !!su); uguale(n + ' sotto', r.sc.lo < -.3, !!giu); dice(n, testo.test(r.nt), r.nt);
+  }
+  // Misurato a 60 cm, numero guida 17: con la regola semplice f/11 a un quarto di potenza cade a 75 cm, meno un quarto di stop fa 69.
+  uguale('fascia delle distanze da una misura vicina', da(.6, 1, 'd', { N: 210, P: -60 }).res, 'fra 69 cm e 92 cm');
+  for (const [m, N] of [[.6, 120], [1.6, 240], [2, 150]]) { const r = da(m, 1, 'd', { N }), v = 2 ** (r.sc.pos / 2); dice(`distanza dentro la fascia, misurato a ${m}`, r.sc.lo < 0 && r.sc.hi > 0 && r.sc.hi < 3, `${v} ${r.sc.lo} ${r.sc.hi} ${r.res}`); }
+  dice('Flash dice quanto manca da vicino', /0,7 stop in meno/.test(voce(fai('flash', { mod: 's80', d: .6 }, {}, 'N'), 'Così vicino')), voce(fai('flash', { mod: 's80', d: .6 }, {}, 'N'), 'Così vicino'));
+  uguale('Flash da lontano non dice niente', (fai('flash', { mod: 's80', d: 3 }, {}, 'N').tab || []).length, 0);
   uguale('ottiche senza riferimento', fai('ottiche', {}, { La: 47, Lc: 50 }).res, 'manca la lettura del 50 mm');
 }
 
@@ -116,6 +138,19 @@ for (const mod of ['nudo', 's80', 'omn']) for (const ds of [.5, 2]) {
   vicino('sfondo, luce', 2 ** (pos(fai('sfondo', { ds, mod }, { Ls: l }, 'd')) / 2), 1.4, .01);
   vicino('sfondo, distanza', 2 ** (pos(fai('sfondo', { d: 1.4, mod }, { Ls: l }, 'ds')) / 2), ds, .01);
 }
+
+/* ---------- La stessa domanda fatta a due schede deve avere la stessa risposta ---------- */
+let confronti = 0;
+for (const fl of ['sb', 'gx']) for (const mod of Object.keys(Z.MOD)) for (const ar of [{}, { [mod]: .3 }]) for (const [a, b] of [[.5, 1], [1.2, .6], [1, 2], [.3, .5]]) {
+  const set = { flash: fl, mod, P: -60, I: 60 }, con = (id, s, loc, cerca) => pos(fai(id, { ...set, ...s }, loc, cerca, 'terzi', { ar })), va = con('flash', { d: a }, {}, 'N'), vb = con('flash', { d: b }, {}, 'N');
+  if (va === undefined || vb === undefined) continue;
+  const n = `${fl} ${mod} ${a}→${b}`, k = Math.round(va * 30), I2 = con('portata', { d: a }, { d2: b }, '.I2'), P2 = con('primadopo', { d: a, N: k }, { d2: b, N2: k }, '.P2'); confronti++;
+  vicino('Flash e Spostare la luce ' + n, con('sposta', { d: a }, { d2: b }, '.x'), vb - va, 1e-6);
+  vicino('Flash e Prima e dopo ' + n, con('primadopo', { d: a, N: k }, { d2: b }, '.N2') - k / 30, vb - va, 1e-6);
+  if (I2 !== undefined) vicino('Flash e ISO e portata ' + n, I2 - 2, va - vb, 1e-6);
+  if (P2 !== undefined) vicino('Flash e Prima e dopo, potenza ' + n, P2 + 2, va - vb, 1e-6);
+}
+dice('confronti fra schede', confronti > 100, String(confronti));
 
 /* ---------- Valori a caso ---------- */
 let seme = 7; const caso = () => (seme = (seme * 16807) % 2147483647) / 2147483647;

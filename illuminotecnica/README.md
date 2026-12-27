@@ -8,7 +8,7 @@ I calcoli del trattato *Illuminotecnica Universale v1.9*, fatti inserendo solo q
 - **Una scheda, una relazione.** Si inserisce quello che si sa e si tocca *Cerca* su quello che si vuole trovare.
 - **Set attivo.** Diaframma, tempo, ISO, luce, distanze e inquadratura passano da una scheda all'altra. *Usa nel set* scrive il risultato, *Annulla* lo toglie. I set si salvano con un nome.
 - **Leggo in / Imposto in.** Stop interi, mezzi, terzi o decimi: una scala per leggere, una per impostare. Quello che avanza resta scritto.
-- **Attrezzatura.** Dove un numero dichiarato non basta, la risposta porta il suo margine. Le misure salvate prendono il posto dei valori di partenza.
+- **Attrezzatura.** Dove un numero dichiarato non basta, la risposta porta il suo margine. Le misure salvate prendono il posto dei valori di partenza e ricordano la distanza a cui sono state fatte: da vicino un telo grande cala meno della regola, e lontano da quella distanza il margine cresce.
 
 ## Provarla sul Mac senza pubblicare
 Apri `index.html` con Safari. Funziona tutto tranne installazione e uso offline, che richiedono un indirizzo https.

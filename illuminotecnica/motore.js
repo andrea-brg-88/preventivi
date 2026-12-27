@@ -81,6 +81,9 @@
     if (!s || !s.W) return -2 * L(d);
     return s.tondo ? -L(1 + (2 * d / s.W) ** 2) : L(quadro(s.W, d));
   };
+  // La stessa luce sulla scala della regola: da lontano vale −2·log2(d). Da vicino una luce grande, o arretrata, rende meno: «manca» dice quanto.
+  const livello = (d, s) => s && s.W && !s.ar ? luce(d, s) - 2 * L(s.W / 2) : luce(d, s);
+  const manca = (d, s) => -2 * L(d) - livello(d, s);
   // Stop persi passando dalla distanza a alla distanza b (positivo = meno luce).
   const caduta = (a, b, s) => luce(a, s) - luce(b, s);
   // Distanza a cui si perdono tot stop. Nulla se la luce non può salire così tanto.
@@ -110,9 +113,15 @@
   // Sulla D7000 il display dell'SB-700 segna la focale APS-C.
   const gnSB = mm => gnFX(mm * 1.5);
   const gnGX = mm => 60 * (mm / 200) ** 0.3;
-  // g = 2·log2(numero guida), già al netto del modificatore; N, P, I in stop; d in metri.
-  const flash = (cerco, { g, N, P, I, d }) =>
-    cerco === 'N' ? g + P + I - 2 * L(d) : cerco === 'P' ? N + 2 * L(d) - g - I : cerco === 'I' ? N + 2 * L(d) - g - P : 2 ** ((g + P + I - N) / 2);
+  // g = 2·log2(numero guida), già al netto del modificatore; N, P, I in stop; d in metri; s = luce grande o arretrata, se c'è.
+  // Cercando la distanza può non esserci risposta (null): da vicino una luce grande smette di salire.
+  function flash(cerco, { g, N, P, I, d, s }) {
+    if (cerco === 'N') return g + P + I + livello(d, s);
+    if (cerco === 'P') return N - livello(d, s) - g - I;
+    if (cerco === 'I') return N - livello(d, s) - g - P;
+    const serve = N - g - P - I, lontano = s && s.W && !s.ar ? 60 * s.W : 60;
+    return distanza(lontano, livello(lontano, s) - serve, s);
+  }
   const gnMisurato = (N, d, P, I) => 2 ** ((N + 2 * L(d) - P - I) / 2);
   const perditaMod = (nNuda, dNuda, nMod, dMod) => nNuda - nMod - 2 * L(dMod / dNuda);
 
@@ -187,7 +196,7 @@
 
   const M = {
     L, PASSO, N1, nf, parti, nomeN, nomeT, nomeI, nomeP, nomeS, nomeE, frazione, lunga, griglia, tacca, volte,
-    taglio, latoPer, pannello, distPannello, caduta, distanza, arretra, sfumatura,
+    taglio, latoPer, pannello, distPannello, livello, manca, caduta, distanza, arretra, sfumatura,
     gnFX, gnSB, gnGX, flash, gnMisurato, perditaMod, fascio, distFascio, zoomPer, cerchio, durata, durataVera, hss,
     somma, aggiunge, rSorgenti, rSoggetto, daSorgenti, daSoggetto, latoLuce, daLati, quota,
     LATO, vicino, fascia, daEstremi, profVicino, nVicino, mVicino, scatti, stessaInquadratura, focaleReale,

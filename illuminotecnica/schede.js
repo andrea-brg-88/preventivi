@@ -33,7 +33,7 @@
     g3: { n: 'Parabola con griglia', da: 'dal tubo del flash', W: .18, gr: 2, mar: .5 },
     con: { n: 'Cono', da: 'dal tubo del flash', W: .06, per: 1, mar: 1 }
   };
-  const ATT0 = { gn: {}, gm: {}, per: {}, ar: {}, lato: {}, teli: { s80: 1, s40: 1 }, gr: [20, 30, 40], hss: null, inc: null, spot: null, ott: null };
+  const ATT0 = { gn: {}, gm: {}, per: {}, dove: {}, ar: {}, lato: {}, teli: { s80: 1, s40: 1 }, gr: [20, 30, 40], hss: null, inc: null, spot: null, ott: null };
 
   const nomeMod = (m, a) => MOD[m].n + (MOD[m].gr !== undefined ? ` ${a.gr[MOD[m].gr]}°` : '');
   const lato = (m, a) => a.lato[m] || MOD[m].W;
@@ -44,7 +44,9 @@
   const zoom = x => x['z' + x.flash];
   const zRif = f => f === 'sb' ? 24 : 35; // zoom di riferimento, circa 35 mm su pieno formato
   const gnDich = (f, z) => f === 'sb' ? M.gnSB(z) : M.gnGX(z);
-  const gnNudo = (f, z, a) => a.gn[f + '|' + z] || gnDich(f, z);
+  // Una misura è una lettura fatta a una certa distanza, segnata in «dove». Qui passa alla scala di lontano, comune a tutti i conti.
+  const scarto = (c, m, a) => a.dove[c] ? M.manca(a.dove[c], sorgente(m, a)) : 0;
+  const gnNudo = (f, z, a) => { const k = f + '|' + z; return a.gn[k] ? a.gn[k] * 2 ** (scarto('gn|' + k, 'nudo', a) / 2) : gnDich(f, z); };
   // Resa del flash così com'è montato: g in stop, margine, da dove viene il numero.
   function resa(x, a) {
     const f = x.flash;
@@ -54,9 +56,9 @@
       return { g: 2 * L(gnNudo(f, z, a)), m: mis ? .25 : f === 'gx' && z !== 200 ? 1 : .5, da: mis ? 'mis' : f === 'gx' ? (z === 200 ? 'godox' : 'stima') : 'nikon' };
     }
     const k = f + '|' + x.mod;
-    if (a.gm[k]) return { g: 2 * L(a.gm[k]), m: .25, da: 'mis' };
+    if (a.gm[k]) return { g: 2 * L(a.gm[k]) + scarto('gm|' + k, x.mod, a), m: .25, da: 'mis', dm: a.dove['gm|' + k] };
     const z = zRif(f), base = 2 * L(gnNudo(f, z, a)), mb = a.gn[f + '|' + z] ? .25 : f === 'gx' ? 1 : .5;
-    if (a.per[k] !== undefined) return { g: base - a.per[k], m: Math.max(mb, .25), da: mb > .25 ? 'perdita' : 'mis' };
+    if (a.per[k] !== undefined) return { g: base - a.per[k] + scarto('per|' + k, x.mod, a), m: Math.max(mb, .25), da: mb > .25 ? 'perdita' : 'mis', dm: a.dove['per|' + k] };
     return { g: base - perTipica(x.mod, a), m: mb + MOD[x.mod].mar, da: 'mod' };
   }
 
@@ -81,6 +83,8 @@
   const cm = m => Math.max(.001, Math.round(m * 1000) / 1000); // le distanze del set non scendono sotto il millimetro
   // Misure da salvare: se la lettura non vale non si offre (null); se è solo improbabile si salva «lo stesso» (forse).
   const leggibile = l => l >= 6 && l < 99, illeggibile = rimedio => `Sotto L* 6 o sopra L* 99 il grigio non si legge: ${rimedio}.`;
+  const misurato = (t, c, a) => `${t}, misurato${a.dove[c] ? ` a ${fd(a.dove[c])}` : ''}`;
+  const daVicino = W => `Così vicino il valore vale per questa distanza. Perché valga anche alle altre, misura da almeno ${fd(2 * W)}.`;
   const fuoriZona = n => n ? `${piu(n, 'lettura fuori', 'letture fuori')} dalla zona leggibile: non conta${n > 1 ? 'no' : ''}. ` : '';
 
   const ENTRO = { N: [50, 300], T: [-150, 390], I: [0, 180], P: [-210, 0] };
@@ -420,7 +424,7 @@
       return { l: 'Il flash in HSS', ...inStop(-v, q, { lo: stima ? -1 : 0, hi: stima ? 1 : 0, res: r.fuori ? `a piena potenza mancano ${st(r.manca, 1)}` : `serve ${r.big} invece di ${nomeP(x.P)}` }),
         nt: no ? no : stima ? 'Godox non pubblica la perdita: questa è quella dell\'SB-700, margine ±1 stop. Misura la tua con due scatti, qui sotto.' : `Con un ${filtro} scatti a ${tf}, stesso diaframma aperto: il flash rende ${g > .05 ? st(g, 1) + ' in più che' : 'come'} in HSS.`,
         salva: vale ? { k: 'hss', v: Math.round((persa - n) * 100) / 100 } : null,
-        tab: [...(vale ? [['Perdita dalle tue due letture', st(persa)]] : []), ['Filtro che fa lo stesso lavoro', `${filtro} a ${tf}`], ['Con il filtro il flash perde', st(k)], ['In HSS perde', st(v)], ['Per recuperare avvicina la luce a', fd(x.d * 2 ** (-v / 2))]] };
+        tab: [...(vale ? [['Perdita dalle tue due letture', st(persa)]] : []), ['Filtro che fa lo stesso lavoro', `${filtro} a ${tf}`], ['Con il filtro il flash perde', st(k)], ['In HSS perde', st(v)], riga('d', x, v, q, 'Per recuperare con la distanza')] };
     }
   });
   const DURATE = [500, 1000, 2000, 3000, 4000, 5000, 8000, 10000, 15000, 20000, 25000, 30000, 40000];
@@ -534,12 +538,12 @@
     met: 1, set: [], loc: { fl: '=flash', mo: null, Nn: 180, dn: 2, Nm: 129, dm: 2 }, segue: { mo: m => m === 'nudo' ? 's80' : m },
     campi: (x, q) => [SEG('.fl', 'Flash', [['sb', 'SB-700'], ['gx', 'Godox TT685N']]), SEL('.mo', 'Modificatore', elencoMod(q.a, ['nudo'])), R('.Nn', `Testa nuda, zoom a ${zRif(x.fl)}`, { g: 'N', da: 0, a: 390 }), D('.dn', 'Distanza dal tubo del flash'), R('.Nm', 'Con il modificatore', { g: 'N', da: 0, a: 390 }), D('.dm', 'Distanza ' + MOD[x.mo].da)],
     esito(x, q) {
-      const v = M.perditaMod(x.Nn / 30, x.dn, x.Nm / 30, x.dm), t = perTipica(x.mo, q.a), k = x.fl + '|' + x.mo, telo = MOD[x.mo].telo, vicina = telo && x.dm < 2 * lato(x.mo, q.a) - .001, strana = Math.abs(v - t) > .6 + MOD[x.mo].mar;
-      if (telo && v < -.05 && v >= -2) return { l: 'Il modificatore toglie', big: 'Non torna', res: `verrebbero ${st(v, 1)} in più`, nt: 'Un diffusore davanti al flash non aggiunge luce: ricontrolla distanze, letture e potenza.' };
+      const v = M.perditaMod(x.Nn / 30, x.dn, x.Nm / 30, x.dm), t = perTipica(x.mo, q.a) + M.manca(x.dm, sorgente(x.mo, q.a)), k = x.fl + '|' + x.mo, telo = MOD[x.mo].telo, vicina = telo && x.dm < 2 * lato(x.mo, q.a) - .001, strana = Math.abs(v - t) > .6 + MOD[x.mo].mar;
+      if (telo && v < -.15) return { l: 'Il modificatore toglie', big: 'Non torna', res: `verrebbero ${st(v, 1)} in più`, nt: 'Un diffusore davanti al flash non aggiunge luce: ricontrolla distanze, letture e potenza.' };
       if (v < -2 || v > 7) return { l: 'Il modificatore toglie', big: 'Non torna', res: `verrebbero ${st(v, 1)} in ${v < 0 ? 'più' : 'meno'}`, nt: 'Ricontrolla distanze e letture. La potenza deve essere la stessa nelle due misure.' };
-      return { l: 'Il modificatore ' + (v < -.05 ? 'aggiunge' : 'toglie'), big: st(Math.abs(v) < .05 ? 0 : v), res: `di solito circa ${st(t, 1)}`, sc: { k: 'S', pos: v, lo: -.15, hi: .15, s: 'terzi' }, salva: { k: 'per', d: k, v: Math.round(v * 100) / 100, forse: vicina || strana ? 1 : 0 },
-        nt: strana ? 'È lontano dal valore atteso: prima di salvarlo ricontrolla distanze e letture, e che la potenza sia rimasta la stessa.' : vicina ? `Allontanati ad almeno ${fd(2 * lato(x.mo, q.a))}: più vicino, una luce così grande falsa la misura.` : 'Stessa potenza nelle due letture, al buio o lontano da pareti chiare. Ripeti a un\'altra distanza: il valore deve tornare.',
-        tab: [['Valore che l\'app usa adesso', q.a.per[k] !== undefined ? `${st(q.a.per[k])}, misurato` : `${st(t)}, di partenza`], ['Potenza da aggiungere', `${sg(Math.max(0, v))}`]] };
+      return { l: 'Il modificatore ' + (v < -.05 && !telo ? 'aggiunge' : 'toglie'), big: st(Math.abs(v) < .05 || telo && v < 0 ? 0 : v), res: `${vicina ? `a ${fd(x.dm)} ` : ''}di solito circa ${st(t, 1)}`, sc: { k: 'S', pos: v, lo: -.15, hi: .15, s: 'terzi' }, salva: { k: 'per', d: k, v: Math.round((telo ? Math.max(0, v) : v) * 100) / 100, m: x.dm, forse: strana ? 1 : 0 },
+        nt: strana ? 'È lontano dal valore atteso: prima di salvarlo ricontrolla distanze e letture, e che la potenza sia rimasta la stessa.' : vicina ? daVicino(lato(x.mo, q.a)) : 'Stessa potenza nelle due letture, al buio o lontano da pareti chiare. Ripeti a un\'altra distanza: il valore deve tornare.',
+        tab: [['Valore che l\'app usa adesso', q.a.per[k] !== undefined ? misurato(st(q.a.per[k]), 'per|' + k, q.a) : 'quello di partenza'], ['Potenza da aggiungere', `${sg(Math.max(0, v))}`]] };
     }
   });
   const DAVANTI = { s80: 'Softbox 80×80', s40: 'Softbox 40×40', pan: 'Pannello Ø 80', oma: 'Ombrello Ø 60' };
@@ -622,18 +626,28 @@
     set: ['N', 'I', 'P', 'd'], cerca: ['N', 'P', 'd', 'I'],
     campi: (x, q) => [sFlash(1), ...(x.flash === 'ng' ? [R('ng', 'Numero guida a ISO 100', { g: 'ng' })] : [sMod(q.a, 'Sul flash'), ...(x.mod === 'nudo' ? [rZoom(x)] : [])]), R('P', 'Potenza'), D('d', x.flash === 'ng' ? 'Distanza della luce' : dDa(x, q.a)), R('I', 'ISO'), R('N', 'Diaframma')],
     esito(x, q) {
-      const r = resa(x, q.a), k = q.c, m = r.m, ar = x.flash !== 'ng' && q.a.ar[x.mod] || 0, v = M.flash(k, { g: r.g, N: x.N / 30, P: x.P / 30, I: x.I / 30, d: x.d + ar }), nt = notaResa(r, x), l = { N: 'Diaframma', P: 'Potenza', I: 'ISO', d: 'Distanza' }[k];
-      if (k === 'd') { const d = v - ar; return d > .02 ? { l, big: fd(d), res: `fra ${fd(Math.max(.01, v * 2 ** (-m / 2) - ar))} e ${fd(v * 2 ** (m / 2) - ar)}`, sc: { k: 'd', pos: 2 * L(d), lo: -m, hi: m }, nt, usa: { d: cm(d) } } : { l, big: 'Non basta', res: 'nemmeno attaccata al soggetto', nt: RIMEDIO.N[1] }; }
-      const y = valore(k, v, q, { lo: -m, hi: m });
+      const r = resa(x, q.a), k = q.c, m = r.m, s = x.flash === 'ng' ? null : sorgente(x.mod, q.a), z = { g: r.g, N: x.N / 30, P: x.P / 30, I: x.I / 30, d: x.d, s }, v = M.flash(k, z), l = { N: 'Diaframma', P: 'Potenza', I: 'ISO', d: 'Distanza' }[k];
+      // Da vicino un telo rende meno della regola. Quello vero, più acceso al centro, sta fra il conto e la regola: la fascia arriva fin lì.
+      // Il punto fermo è la distanza della misura: più vicino può dare di più, più lontano di meno.
+      const telo = s && s.W, qui = telo ? M.manca(k === 'd' ? v || .02 : x.d, s) : 0, rif = telo && r.dm ? M.manca(r.dm, s) : 0, piu = qui - rif, chi = x.mod[0] === 'o' ? 'un ombrello' : 'un telo', su = piu >= .1 ? piu : 0, giu = piu <= -.1 ? -piu : 0;
+      const nt = r.da === 'mod' ? notaResa(r, x) : su ? `${mar(m)}. Così vicino ${chi} più acceso al centro può dare fino a ${st(su, 1)} in più: controlla con una lettura.` : giu ? `${mar(m)} a ${fd(r.dm)}, dove l'hai misurato. Da qui può dare fino a ${st(giu, 1)} in meno: controlla con una lettura.` : notaResa(r, x);
+      const tab = qui >= .1 && (su || !r.dm) ? [[`Così vicino ${chi} rende`, `${st(qui, 1)} in meno, già contati`]] : [];
+      if (k === 'd') {
+        if (!(v > .02)) return { l, big: 'Non basta', res: 'nemmeno attaccata al soggetto', nt: RIMEDIO.N[1] };
+        // I due estremi: il conto e la regola semplice, che partono dalla stessa misura.
+        const due = e => [M.flash('d', { ...z, g: r.g + e }), M.flash('d', { ...z, g: r.g + e - rif, s: telo ? null : s })].map(d => Math.max(d || 0, .01)), a = Math.min(...due(-m)), b = Math.max(...due(m));
+        return { l, big: fd(v), res: a > .02 ? `fra ${fd(a)} e ${fd(b)}` : `al massimo ${fd(b)}`, sc: { k: 'd', pos: 2 * L(v), lo: 2 * L(a / v), hi: 2 * L(b / v) }, nt, usa: { d: cm(v) }, tab };
+      }
+      const y = valore(k, v, q, k === 'N' ? { lo: -m - giu, hi: m + su } : { lo: -m - su, hi: m + giu });
       if (y.fuori) {
         const o = oltre(k, y); let t = o.nt;
-        if (k === 'P' && y.fuori > 0) { const d = (x.d + ar) * 2 ** (-v / 2) - ar, i = Math.ceil((x.I / 30 + v) * 3 - .02) * 10; t = `${d > .05 ? `Avvicina la luce a ${fd(d)}` : 'Apri il diaframma'}${i <= 180 ? `, oppure sali a ISO ${nomeI(i)}` : ''}.`; }
-        if (k === 'P' && y.fuori < 0) t = `Allontana la luce a ${fd((x.d + ar) * 2 ** ((-7 - v) / 2) - ar)}, oppure chiudi il diaframma.`;
+        if (k === 'P' && y.fuori > 0) { const d = M.distanza(x.d, -v, s), i = Math.ceil((x.I / 30 + v) * 3 - .02) * 10; t = `${d > .05 ? `Avvicina la luce a ${fd(d)}` : 'Apri il diaframma'}${i <= 180 ? `, oppure sali a ISO ${nomeI(i)}` : ''}.`; }
+        if (k === 'P' && y.fuori < 0) t = `Allontana la luce a ${fd(M.distanza(x.d, -7 - v, s))}, oppure chiudi il diaframma.`;
         if (k === 'I' && y.fuori < 0) t = `Abbassa la potenza a ${nomeP(Math.max(-210, tacca(x.P / 30 + v, 'terzi')))}.`;
         return { l, ...o, nt: t };
       }
       const nota = k !== 'P' ? '' : x.flash === 'sb' && y.u > -30 && y.u < 0 ? ' Fra 1/2 e 1/1 l\'SB-700 va a terzi solo se lo attivi nel suo menu.' : '';
-      return { l, ...y, nt: nota && r.da !== 'mod' ? nt.split(':')[0] + '.' + nota : nt };
+      return { l, ...y, nt: nota && r.da !== 'mod' && !su && !giu ? nt.split(':')[0] + '.' + nota : nt, tab };
     }
   });
   scheda('primadopo', 9, 'Prima e dopo', '9.5', {
@@ -669,12 +683,12 @@
     campi: (x, q) => [SEG('.con', 'Con che cosa misuri', [['sek', 'Sekonic'], ['gri', 'Scatto al grigio']]), x.flash === 'ng' ? SEG('flash', 'Flash', [['sb', 'SB-700'], ['gx', 'Godox TT685N']]) : sFlash(), sMod(q.a, 'Sul flash'), ...(x.mod === 'nudo' && x.flash !== 'ng' ? [rZoom(x)] : []),
       R('.Nm', x.con === 'sek' ? 'Diaframma letto' : 'Diaframma dello scatto', { g: 'N', da: 0, a: 390 }), ...(x.con === 'gri' ? [LAB('.Lg', 'L* del cartoncino grigio')] : []), D('.dm', dDa(x, q.a)), R('P', 'Potenza'), R('I', 'ISO')],
     esito(x, q) {
-      const f = x.flash === 'ng' ? 'sb' : x.flash, nudo = x.mod === 'nudo', z = x['z' + f], extra = x.con === 'gri' ? M.stopLab(49.5, x.Lg > 0 ? x.Lg : 49.5) + (q.a.inc || 0) : 0, g = M.gnMisurato(x.Nm / 30 + extra, x.dm, x.P / 30, x.I / 30);
-      const atteso = nudo ? gnDich(f, z) : gnDich(f, zRif(f)) * 2 ** (-perTipica(x.mod, q.a) / 2), v = 2 * L(g / atteso), k = nudo ? f + '|' + z : f + '|' + x.mod, W = MOD[x.mod].telo ? lato(x.mod, q.a) : 0;
+      const f = x.flash === 'ng' ? 'sb' : x.flash, nudo = x.mod === 'nudo', z = x['z' + f], extra = x.con === 'gri' ? M.stopLab(49.5, x.Lg > 0 ? x.Lg : 49.5) + (q.a.inc || 0) : 0, s = sorgente(x.mod, q.a), g = M.gnMisurato(x.Nm / 30 + extra, x.dm, x.P / 30, x.I / 30), qui = M.manca(x.dm, s);
+      const atteso = (nudo ? gnDich(f, z) : gnDich(f, zRif(f)) * 2 ** (-perTipica(x.mod, q.a) / 2)) * 2 ** (-qui / 2), v = 2 * L(g / atteso), k = nudo ? f + '|' + z : f + '|' + x.mod, W = MOD[x.mod].telo ? lato(x.mod, q.a) : 0;
       const cieca = x.con === 'gri' && !leggibile(x.Lg), lontano = Math.abs(v) > 1.6 + MOD[x.mod].mar, vicino = W && x.dm < 2 * W - .001;
-      return { l: 'Numero guida vero', big: nf(g, 1), res: Math.abs(v) < .03 ? 'come il valore di partenza' : `${st(v)} ${v > 0 ? 'più' : 'meno'} del valore di partenza`, sc: { k: 'S', pos: v, lo: -.25, hi: .25, s: 'terzi' }, salva: cieca || Math.abs(v) > 4 ? null : { k: nudo ? 'gn' : 'gm', d: k, v: Math.round(g * 100) / 100, forse: lontano || vicino ? 1 : 0 },
-        nt: cieca ? illeggibile('cambia diaframma e rifai lo scatto') : lontano ? `Troppo lontano dal valore atteso: ricontrolla ${nudo ? 'distanza, potenza e zoom' : 'distanza e potenza'}, poi rileggi.` : vicino ? `Con questa luce misura da almeno ${fd(2 * W)}.` : 'Meglio a 2 metri, al buio, lontano da pareti chiare, qualche secondo dopo la spia. Poi ripeti a 1 metro: deve tornare.',
-        tab: [['Valore di partenza', tr(nf(atteso, 1))], ['Valore che l\'app usa adesso', nudo ? (q.a.gn[k] ? `${tr(nf(q.a.gn[k], 1))}, misurato` : 'quello di partenza') : (q.a.gm[k] ? `${tr(nf(q.a.gm[k], 1))}, misurato` : 'quello di partenza')], ['A 1 metro leggeresti', (p => p < 0 || p > 13 ? 'fuori scala' : 'f/' + nomeN(tacca(p, q.im)))(2 * L(g) + x.P / 30 + x.I / 30)]] };
+      return { l: 'Numero guida vero', big: nf(g, 1), res: Math.abs(v) < .03 ? 'come il valore di partenza' : `${st(v)} ${v > 0 ? 'più' : 'meno'} del valore di partenza`, sc: { k: 'S', pos: v, lo: -.25, hi: .25, s: 'terzi' }, salva: cieca || Math.abs(v) > 4 ? null : { k: nudo ? 'gn' : 'gm', d: k, v: Math.round(g * 100) / 100, m: x.dm, forse: lontano ? 1 : 0 },
+        nt: cieca ? illeggibile('cambia diaframma e rifai lo scatto') : lontano ? `Troppo lontano dal valore atteso: ricontrolla ${nudo ? 'distanza, potenza e zoom' : 'distanza e potenza'}, poi rileggi.` : vicino ? daVicino(W) : `Meglio a 2 metri, al buio, lontano da pareti chiare, qualche secondo dopo la spia. Poi ripeti a ${W > .5 ? '3 metri' : '1 metro'}: deve tornare.`,
+        tab: [[`Valore di partenza${qui >= .1 ? ` a ${fd(x.dm)}` : ''}`, tr(nf(atteso, 1))], ['Valore che l\'app usa adesso', (c => q.a[c][k] ? misurato(tr(nf(q.a[c][k], 1)), c + '|' + k, q.a) : 'quello di partenza')(nudo ? 'gn' : 'gm')], ['A 1 metro leggeresti', (p => p < 0 || p > 13 ? 'fuori scala' : 'f/' + nomeN(tacca(p, q.im)))(M.flash('N', { g: 2 * L(g) + qui, P: x.P / 30, I: x.I / 30, d: 1, s }))]] };
     }
   });
 
@@ -779,7 +793,7 @@
     return { x, q, c, inc, r: sc.esito(x, q), campi: sc.campi(x, q) };
   }
 
-  const Schede = { C, CAPITOLI, FLASH, FOCALI, LENTI, MOD, ATT0, SET0, STELLE, ENTRO, ROM, fd, st, sg, tr, lab, nomeZ, zL, nomeMod, lato, perTipica, gnDich, gnNudo, scala, valori, calcola, incognite };
+  const Schede = { C, CAPITOLI, FLASH, FOCALI, LENTI, MOD, ATT0, SET0, STELLE, ENTRO, ROM, fd, st, sg, tr, lab, nomeZ, zL, nomeMod, lato, sorgente, misurato, perTipica, gnDich, gnNudo, scala, valori, calcola, incognite };
   if (typeof module !== 'undefined' && module.exports) module.exports = Schede;
   else root.Schede = Schede;
 })(typeof self !== 'undefined' ? self : globalThis);
